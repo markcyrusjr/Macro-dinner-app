@@ -1,7 +1,7 @@
 # Macro Dinner (PWA)
 
 Static, no build step, no API keys. Enter calories/macros, then pick:
-- **Eat out**: "Best matches near you" — specific meals ranked by fit to your target. Chain restaurants (37 chains, 200+ items in `menus.js`) use published nutrition; local places get Estimate meals for their cuisine. Typed-in search radius in miles (1–50).
+- **Eat out**: "Best matches near you" — specific meals ranked by fit to your target. Every option that fits (Strict/Normal/Loose) per restaurant, incl. combos and build-your-own (Chipotle, Qdoba, Cava, Sweetgreen, Subway). 37 chains / 350 menu items in `menus.js`; Chipotle and Chick-fil-A verified against official nutrition (others marked Est.); local places get Estimate meals for their cuisine. Typed-in search radius in miles (1–50).
 - **Eat in**: 45 built-in dinners ranked by fit; add dinners to a plan -> combined grocery list with name-brand product suggestions (`products.js`), nearby grocery stores, and the picked store's store brand. Checkboxes saved locally, share/copy.
 
 ## Run locally

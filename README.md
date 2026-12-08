@@ -1,1 +1,19 @@
-# Macro-dinner-app
+# Macro Dinner (PWA)
+
+Static, no build step, no API keys. Enter calories/macros, then pick:
+- **Eat out**: nearby restaurants (OpenStreetMap Overpass, Nominatim fallback) + general macro-friendly order ideas by cuisine.
+- **Eat in**: 45 built-in dinners ranked by fit; add dinners to a plan -> combined grocery list (checkboxes saved locally, share/copy, nearby stores).
+
+## Run locally
+`python3 -m http.server 8000` then open http://localhost:8000 (service worker works on localhost).
+
+## Deploy (any static host, must be HTTPS)
+Upload this folder's files as-is: index.html, app.js, logic.js, recipes.js, styles.css, sw.js, manifest.webmanifest, icons/.
+GitHub Pages: push to a repo, Settings -> Pages -> deploy from branch root. Works in a sub-path (all URLs are relative).
+When you change files, bump `CACHE` in sw.js so installed apps refresh.
+
+## Tests
+- `node tests/logic.test.js` (ranking, grocery aggregation, live map lookups)
+- `tests/e2e.puppeteer.js` (headless Chrome; needs `npm i puppeteer-core`)
+
+Nutrition values are estimates. Map data (c) OpenStreetMap contributors.

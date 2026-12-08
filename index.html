@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Macro Dinner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Enter your calories and macros. Eat out near you or eat in with dinner ideas and a grocery list.">
+<meta name="theme-color" content="#16a34a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Macro Dinner">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top" id="top">
+  <button class="back" id="backBtn" aria-label="Back" hidden>‹</button>
+  <h1 id="title">Macro Dinner</h1>
+  <span class="net" id="net" hidden>Offline</span>
+</header>
+<main id="app" aria-live="polite"></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<noscript><p style="padding:1rem">This app needs JavaScript.</p></noscript>
+<script src="recipes.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

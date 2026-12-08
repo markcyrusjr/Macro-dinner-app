@@ -6,14 +6,15 @@
    published meals. Always shown with an "Estimate" label. */
 (function (root) {
 var CHAINS = [
-{ id:"chipotle", name:"Chipotle", a:["chipotle","chipotle mexican grill"], items:[
-  ["Chicken Burrito Bowl (white rice, black beans, fajita veggies, tomato salsa, lettuce)",570,44,71,13],
-  ["Chicken Salad Bowl (lettuce, chicken, fajita veggies, black beans, tomato salsa)",360,40,31,9],
-  ["Double Chicken Bowl (brown rice, black beans, fajita veggies, tomato salsa)",750,76,67,22],
-  ["Steak Bowl (white rice, pinto beans, tomato salsa, cheese, lettuce)",630,39,67,20],
-  ["Sofritas Bowl (brown rice, black beans, fajita veggies, tomato salsa)",535,20,76,18],
-  ["Chicken Burrito (white rice, black beans, tomato salsa, cheese)",975,58,117,30],
-  ["Side of Guacamole",230,2,8,22,"s"] ]},
+{ id:"chipotle", name:"Chipotle", v:true, src:"chipotle.com US Nutrition Facts (Oct 2024 chart, fetched Dec 2026)", a:["chipotle","chipotle mexican grill"], items:[
+  ["Chips & Guacamole",770,9,81,47],["Chips & Fresh Tomato Salsa",565,7,77,25],["Side of Guacamole (4 oz)",230,2,8,22,"s"],["Side of Queso Blanco (4 oz)",240,10,7,18,"s"] ],
+  build:{ groups:[
+    [["Burrito Bowl",0,0,0,0],["Burrito",320,8,50,9],["Salad",15,1,3,0],["3 Soft Flour Tacos",240,6,39,7.5],["3 Crispy Corn Tacos",210,3,30,9]],
+    [["Chicken",180,32,0,7],["Steak",150,21,1,6],["Barbacoa",170,24,2,7],["Carnitas",210,23,0,12],["Sofritas",150,8,9,10],["Double Chicken",360,64,0,14],["Double Steak",300,42,2,12],["Chicken + Steak",330,53,1,13]],
+    [["white rice",210,4,40,4],["brown rice",210,4,36,6],["light white rice",100,2,20,2],["",0,0,0,0]],
+    [["black beans",130,8,22,1.5],["pinto beans",130,8,21,1.5],["",0,0,0,0]],
+    [["fajita veggies, tomato salsa, lettuce",50,1,10,0],["fajita veggies, tomato salsa, lettuce, cheese",160,7,11,8],["fajita veggies, tomato salsa, lettuce, sour cream",160,3,12,9],
+     ["fajita veggies, tomato salsa, lettuce, guacamole",280,3,18,22],["fajita veggies, corn salsa, lettuce, cheese",215,10,22,9.5],["tomato salsa, cheese, sour cream, lettuce",250,8,8,17],["tomato salsa, lettuce, queso",155,5,9,9]] ] } },
 { id:"chickfila", name:"Chick-fil-A", a:["chick fil a","chickfila","chick-fil-a"], items:[
   ["Grilled Chicken Sandwich",390,28,44,12],
   ["12-ct Grilled Nuggets",200,38,2,5],
@@ -33,7 +34,7 @@ var CHAINS = [
   ["Dave's Single",590,30,39,34],["Jr. Cheeseburger",290,15,26,13],["Classic Chicken Sandwich",490,29,49,20],
   ["Grilled Chicken Wrap",420,27,37,18],["Large Chili",370,25,34,15],["Small Chili",250,17,23,10,"s"],
   ["Plain Baked Potato",270,7,61,0,"s"],["Apple Bites",35,0,8,0,"s"] ]},
-{ id:"tacobell", name:"Taco Bell", a:["taco bell"], items:[
+{ id:"tacobell", name:"Taco Bell", pairs:true, a:["taco bell"], items:[
   ["Chicken Power Menu Bowl",470,26,50,19],["3 Chicken Soft Tacos",480,36,45,15],["2 Chicken Soft Tacos",320,24,30,10],
   ["Chicken Quesadilla",520,27,38,27],["Bean Burrito",350,13,55,9],["Burrito Supreme (Beef)",390,16,51,14],
   ["Crunchy Taco",170,8,13,10,"s"],["Black Beans & Rice",170,4,30,4,"s"] ]},
@@ -54,7 +55,7 @@ var CHAINS = [
   ["Salad Bowl with Grilled Chicken, Hummus, Feta & Veggies",480,40,20,27],
   ["Rice Bowl with Grilled Steak, Tzatziki & Veggies",700,40,60,32],
   ["Greek Chicken Pita",640,42,58,26] ]},
-{ id:"panda", name:"Panda Express", a:["panda express"], items:[
+{ id:"panda", name:"Panda Express", plates:true, a:["panda express"], items:[
   ["Grilled Teriyaki Chicken",300,36,8,13],["Orange Chicken",490,25,51,23],["Broccoli Beef",150,9,13,7],
   ["String Bean Chicken Breast",190,14,13,9],["Kung Pao Chicken",290,16,14,19],["Black Pepper Angus Steak",180,19,10,7],
   ["Mushroom Chicken",220,13,10,14],["Honey Walnut Shrimp",360,13,35,23],

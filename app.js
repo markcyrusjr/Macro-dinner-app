@@ -10,7 +10,7 @@
   /* ---------- state ---------- */
   var KEY = "macroDinner.v1";
   var DEF = { mode: "meal", meal: { cal: "", p: "", c: "", f: "" }, daily: { cal: "", p: "", c: "", f: "" }, eaten: { cal: "", p: "", c: "", f: "" },
-    plan: [], checked: {}, radiusMi: 10, store: null, lastLoc: null, iosHintDismissed: false };
+    plan: [], checked: {}, radiusMi: 10, tol: "normal", store: null, lastLoc: null, iosHintDismissed: false };
   var S = load();
   function load() { try { var o = JSON.parse(localStorage.getItem(KEY)); return Object.assign({}, DEF, o || {}); } catch (e) { return Object.assign({}, DEF); } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -188,8 +188,8 @@
     var st = P.out, t = tgt();
     var h = '<div class="card"><h2>Find restaurants nearby</h2>';
     if (L.hasTarget(t)) h += '<p class="mute small" style="margin-top:0">Your dinner target: <b>' + esc(macroLine(t)) + '</b></p>';
-    h += locControls("out") + '</div>';
-    h += '<div class="note">Chain meals use each chain\'s <b>published nutrition</b> (standard recipe; menus change). Local places show an <b>Estimate</b> based on comparable dishes of that cuisine.</div>';
+    h += locControls("out") + '<div class="small mute" style="margin:12px 0 6px">How close should meals be?</div>' + tolSeg() + '</div>';
+    h += '<div class="note"><b>Published nutrition</b> = checked against the chain\'s official nutrition info. <b>Est.</b> = chain values compiled from published data but not re-checked. <b>Estimate</b> = local place, based on comparable dishes of that cuisine. A meal "fits" when calories are within ' + Math.round(L.TOL[S.tol || "normal"].cal * 100) + '% and each macro you entered is close.</div>';
     if (st.status === "locating") h += '<div class="card"><span class="spin"></span>Finding your location…</div>';
     if (st.status === "loading") h += '<div class="card"><span class="spin"></span>Searching nearby restaurants…</div>';
     if ((st.status === "needloc" || st.status === "error") && st.error) h += '<div class="card err">' + esc(st.error) + (st.status === "error" ? '<br><button class="linkbtn" data-act="retry" data-kind="out">Try again</button>' : "") + '</div>';
@@ -244,26 +244,42 @@
 
 
   function macroBox(m) { return '<div class="macros"><div><b>' + m.cal + '</b>kcal</div><div><b>' + m.p + 'g</b>protein</div><div><b>' + m.c + 'g</b>carbs</div><div><b>' + m.f + 'g</b>fat</div></div>'; }
-  function badge(est) { return est ? '<span class="pill warn">Estimate</span>' : '<span class="pill">Published nutrition</span>'; }
+  function badge(est, local) { return local ? '<span class="pill warn">Estimate</span>' : est ? '<span class="pill warn">Est.</span>' : '<span class="pill ok">Published nutrition</span>'; }
   function mapsBtn(p) { return '<a class="btn sm" target="_blank" rel="noopener" href="' + (isIOS() ? L.appleMapsUrl(p) : L.googleMapsUrl(p)) + '">Directions</a>'; }
+  function tolSeg() {
+    return '<div class="seg small-seg" role="group" aria-label="How close a meal must be">' + ["strict", "normal", "loose"].map(function (k) {
+      return '<button data-act="tol" data-v="' + k + '" class="' + ((S.tol || "normal") === k ? "on" : "") + '">' + L.TOL[k].label + '</button>'; }).join("") + '</div>';
+  }
   function bestMatchesHtml() {
-    var t = tgt(), best = L.bestMatches(P.out.places, MENUS, t, { limit: 10 });
+    var t = tgt(), best = L.bestMatches(P.out.places, MENUS, t, { limit: 10, tol: S.tol });
     if (!best.length) return '<div class="card">No chain restaurants or places with a known cuisine nearby to match meals. Try more miles, or see the list below.</div>';
-    var h = '<h2 style="margin:6px 2px 8px">Best matches near you</h2>';
+    var h = '<h2 class="sec">Best matches near you</h2>';
     best.forEach(function (b, i) {
-      h += '<div class="card match"><div class="row sp" style="align-items:flex-start"><span class="rname">' + (i === 0 ? "⭐ " : "") + esc(b.meal.name) + '</span><span class="fit">' + b.pct + '%</span></div>' +
-        '<div class="small" style="margin:4px 0"><b>' + esc(b.chain ? b.chain.name : b.place.name) + '</b> · ' + L.fmtDist(b.place.dist, imperial) + (b.place.addr ? ' · ' + esc(b.place.addr) : '') + '</div>' +
-        badge(b.est) + (b.est ? '<span class="small mute"> typical ' + esc(L.prettyCuisine(L.cuisineKey(b.place).replace("_", " "))) + ' portion</span>' : '') + macroBox(b.meal) + mapsBtn(b.place) + '</div>';
+      h += '<div class="card match"><div class="row sp" style="align-items:flex-start"><span class="rname">' + (i === 0 ? "⭐ " : "") + esc(b.meal.name) + '</span><span class="fitb' + (b.fits ? "" : " off") + '">' + b.pct + '%</span></div>' +
+        '<div class="small" style="margin:4px 0 6px"><b>' + esc(b.chain ? b.chain.name : b.place.name) + '</b> · ' + L.fmtDist(b.place.dist, imperial) + (b.place.addr ? ' · ' + esc(b.place.addr) : '') + '</div>' +
+        badge(b.est, b.local) + (b.local ? '<span class="small mute"> typical ' + esc(L.prettyCuisine(L.cuisineKey(b.place).replace("_", " "))) + ' portion</span>' : '') +
+        (b.nFits > 1 ? '<span class="small mute"> · ' + b.nFits + ' options fit here</span>' : '') + macroBox(b.meal) + mapsBtn(b.place) + '</div>';
     });
     return h;
   }
+  function mealRow(x) {
+    return '<div class="meal"><div class="row sp" style="align-items:flex-start"><span>' + esc(x.meal.name) + '</span><span class="fitb sm' + (x.fits ? "" : " off") + '">' + x.pct + '%</span></div><div class="small mute">' + x.meal.cal + ' kcal · P ' + x.meal.p + 'g · C ' + x.meal.c + 'g · F ' + x.meal.f + 'g</div></div>';
+  }
+  var SHOW_FIRST = 5, SHOW_CAP = 150;
   function mealsForPlace(p) {
-    var t = tgt(), ch = L.matchChain(p, MENUS.CHAINS), est = !ch, key = L.cuisineKey(p);
-    var meals = ch ? L.topMeals(ch.items, t, 3) : L.topMeals(MENUS.CUISINE_MEALS[key], t, 3);
-    var h = '<div style="margin-top:10px"><div class="row sp"><b class="small">' + (ch ? "Best orders at " + esc(ch.name) : "Suggested meals" + (key === "default" ? " (cuisine unknown)" : "")) + '</b>' + badge(est) + '</div>';
-    meals.forEach(function (x) {
-      h += '<div class="meal"><div class="row sp"><span>' + esc(x.meal.name) + '</span><span class="fit small">' + x.pct + '%</span></div><div class="small mute">' + x.meal.cal + ' kcal · P ' + x.meal.p + 'g · C ' + x.meal.c + 'g · F ' + x.meal.f + 'g</div></div>';
-    });
+    var t = tgt(), ev = L.placeOptions(p, MENUS, t, S.tol), open = P.out.expanded && P.out.expanded[p.id];
+    var title = ev.chain ? esc(ev.chain.name) : "Typical " + esc(L.prettyCuisine(ev.key.replace("_", " "))) + " meals";
+    var h = '<div class="opts"><div class="row sp"><b class="small">' + title + '</b>' + badge(ev.est, ev.local) + '</div>';
+    if (ev.fits.length) {
+      h += '<div class="count">' + ev.fits.length + ' option' + (ev.fits.length > 1 ? "s" : "") + ' fit your target</div>';
+      var list = open ? ev.fits.slice(0, SHOW_CAP) : ev.fits.slice(0, SHOW_FIRST);
+      list.forEach(function (x) { h += mealRow(x); });
+      if (open && ev.fits.length > SHOW_CAP) h += '<div class="small mute">Showing the best ' + SHOW_CAP + ' of ' + ev.fits.length + '.</div>';
+      if (ev.fits.length > SHOW_FIRST) h += '<button class="linkbtn" data-act="expand" data-id="' + esc(p.id) + '">' + (open ? "Show fewer" : "Show all " + ev.fits.length + " options") + '</button>';
+    } else {
+      h += '<div class="count off">No options fit (' + L.TOL[S.tol || "normal"].label.toLowerCase() + '). Closest options:</div>';
+      ev.closest.forEach(function (x) { h += mealRow(x); });
+    }
     return h + '</div>';
   }
   function storeBrandLine() { var s = S.store && L.storeBrandFor(S.store.name, PRODUCTS); return s || null; }
@@ -393,6 +409,8 @@
       case "rm": S.plan = S.plan.filter(function (x) { return x.id !== el.dataset.id; }); save(); viewGrocery(); break;
       case "clearChecked": S.checked = {}; save(); viewGrocery(); break;
       case "share": shareList(); break;
+      case "tol": S.tol = el.dataset.v; save(); var y4 = window.scrollY; viewOut(); window.scrollTo(0, y4); break;
+      case "expand": P.out.expanded = P.out.expanded || {}; P.out.expanded[el.dataset.id] = !P.out.expanded[el.dataset.id]; var y5 = window.scrollY; viewOut(); window.scrollTo(0, y5); break;
       case "pickStore": S.store = (S.store && S.store.id === el.dataset.id) ? null : { id: el.dataset.id, name: el.dataset.name }; save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); break;
     }
   });

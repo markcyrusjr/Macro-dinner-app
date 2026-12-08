@@ -189,40 +189,86 @@
     }
     return null;
   };
-  function toMeal(it) { return { name: it[0], cal: it[1], p: it[2], c: it[3], f: it[4] }; }
-  /* All orderable options: each main alone, and each main + one side. */
-  L.mealOptions = function (items) {
-    var mains = items.filter(function (i) { return i[5] !== "s"; }), sides = items.filter(function (i) { return i[5] === "s"; });
+  function toMeal(it) { return { name: it[0], main: it[0], cal: it[1], p: it[2], c: it[3], f: it[4] }; }
+  function add(name, parts) { var m = { name: name, cal: 0, p: 0, c: 0, f: 0 }; parts.forEach(function (x) { m.cal += x[1]; m.p += x[2]; m.c += x[3]; m.f += x[4]; }); m.p = Math.round(m.p); m.c = Math.round(m.c); m.f = Math.round(m.f); return m; }
+  /* Build-your-own: cartesian product of option groups (an option with an empty name = "none"). */
+  L.buildOptions = function (build) {
     var out = [];
-    mains.forEach(function (m) {
-      var mm = toMeal(m); mm.main = m[0]; out.push(mm);
-      sides.forEach(function (s) { out.push({ name: m[0] + " + " + s[0], main: m[0], side: s[0], cal: m[1] + s[1], p: m[2] + s[2], c: m[3] + s[3], f: m[4] + s[4] }); });
-    });
+    (function rec(gi, picked) {
+      if (gi === build.groups.length) {
+        var base = picked[0][0], rest = picked.slice(1).map(function (x) { return x[0]; }).filter(Boolean);
+        var m = add(base + (rest.length ? ": " + rest.join(", ") : ""), picked); m.main = m.name; m.build = true; out.push(m); return;
+      }
+      build.groups[gi].forEach(function (o) { rec(gi + 1, picked.concat([o])); });
+    })(0, []);
     return out;
   };
-  L.topMeals = function (items, t, n) {
-    var seen = {};
-    return L.mealOptions(items).map(function (m) {
-      var d = L.deviation(m, t, 1); return { meal: m, score: d, pct: Math.max(0, Math.round(100 - d * 100)) };
-    }).sort(function (a, b) { return a.score - b.score; }).filter(function (x) {
-      if (seen[x.meal.main]) return false; seen[x.meal.main] = 1; return true;
-    }).slice(0, n || 3);
+  /* Every orderable option for a chain: each main, main + 1 side, main + 2 different sides,
+     two-entree plates (chain.plates) and build-your-own combinations (chain.build). Cached. */
+  L.chainOptions = function (chain) {
+    if (chain._opts) return chain._opts;
+    var items = chain.items || [], mains = items.filter(function (i) { return i[5] !== "s"; }), sides = items.filter(function (i) { return i[5] === "s"; });
+    var out = [];
+    mains.forEach(function (m) {
+      if (!chain.sideRequired) out.push(toMeal(m));
+      sides.forEach(function (s, si) {
+        var a = add(m[0] + " + " + s[0], [m, s]); a.main = m[0]; out.push(a);
+        if (!chain.plates) sides.slice(si + 1).forEach(function (s2) { var b = add(m[0] + " + " + s[0] + " + " + s2[0], [m, s, s2]); b.main = m[0]; out.push(b); });
+      });
+    });
+    if (chain.plates) mains.forEach(function (m, mi) { mains.slice(mi + 1).forEach(function (m2) { sides.forEach(function (s) {
+      var a = add("Plate: " + m[0] + " + " + m2[0] + " + " + s[0], [m, m2, s]); a.main = a.name; out.push(a); }); }); });
+    if (chain.pairs) mains.forEach(function (m, mi) { mains.slice(mi).forEach(function (m2) {
+      if (m === m2 && /^\d/.test(m[0])) return;
+      var a = add(m[0] === m2[0] ? "2× " + m[0] : m[0] + " + " + m2[0], [m, m2]); a.main = a.name; out.push(a); }); });
+    if (chain.build) out = out.concat(L.buildOptions(chain.build));
+    chain._opts = out; return out;
   };
+  L.cuisineOptions = function (meals) { return meals.map(toMeal); };
+  L.mealOptions = function (items) { return L.chainOptions({ items: items }); };
+
+  /* "Fits" rule. Calories within ±cal%; protein no less than target−pLo and no more than target+pHi;
+     carbs and fat within ±max(cfMin g, cf%). Only the numbers the user entered are checked. */
+  L.TOL = {
+    strict: { label: "Strict", cal: 0.10, pLo: 0.10, pHi: 0.30, cf: 0.15, cfMin: 6 },
+    normal: { label: "Normal", cal: 0.15, pLo: 0.15, pHi: 0.50, cf: 0.25, cfMin: 10 },
+    loose:  { label: "Loose",  cal: 0.25, pLo: 0.25, pHi: 0.80, cf: 0.40, cfMin: 15 }
+  };
+  L.fits = function (m, t, tolKey) {
+    var T = L.TOL[tolKey] || L.TOL.normal;
+    if (t.cal && Math.abs(m.cal - t.cal) > t.cal * T.cal) return false;
+    if (t.p && (m.p < t.p - Math.max(4, t.p * T.pLo) || m.p > t.p + Math.max(10, t.p * T.pHi))) return false;
+    if (t.c && Math.abs(m.c - t.c) > Math.max(T.cfMin, t.c * T.cf)) return false;
+    if (t.f && Math.abs(m.f - t.f) > Math.max(T.cfMin, t.f * T.cf)) return false;
+    return L.hasTarget(t);
+  };
+  /* Score + filter a list of candidate meals. Returns {fits:[...], closest:[...], all:[...]} sorted by fit. */
+  L.evaluate = function (cands, t, tolKey) {
+    var seen = {}, all = cands.map(function (m) {
+      var d = L.deviation(m, t, 1); return { meal: m, score: d, pct: Math.max(0, Math.round(100 - d * 100)), fits: L.fits(m, t, tolKey) };
+    }).sort(function (a, b) { return a.score - b.score; }).filter(function (x) { if (seen[x.meal.name]) return false; seen[x.meal.name] = 1; return true; });
+    var fits = all.filter(function (x) { return x.fits; });
+    return { fits: fits, closest: fits.length ? [] : all.slice(0, 3), all: all };
+  };
+  L.topMeals = function (items, t, n) { return L.evaluate(L.mealOptions(items), t).all.slice(0, n || 3); };
   L.cuisineKey = function (place) { return L.tipsFor(place).key; };
-  /* Ranked "best matches near you": nearest location of each chain (published nutrition) plus nearby local
-     places with a known cuisine (estimates). Small penalties for distance and for being an estimate. */
+  L.placeOptions = function (place, menus, t, tolKey) {
+    var ch = L.matchChain(place, menus.CHAINS), key = ch ? null : L.cuisineKey(place);
+    var ev = L.evaluate(ch ? L.chainOptions(ch) : L.cuisineOptions(menus.CUISINE_MEALS[key]), t, tolKey);
+    ev.chain = ch; ev.key = key; ev.est = !ch || !ch.v; ev.local = !ch; return ev;
+  };
+  /* "Best matches near you": one best meal per place (nearest location of each chain + nearby local places
+     with a known cuisine). Options that meet the target rank first; then fit, distance, verified data. */
   L.bestMatches = function (places, menus, t, opts) {
     opts = opts || {}; var limit = opts.limit || 10, localMax = opts.localMax || 40;
     var chainsSeen = {}, localCount = 0, cands = [];
     places.forEach(function (p) {
       var ch = L.matchChain(p, menus.CHAINS);
-      if (ch) {
-        if (chainsSeen[ch.id]) return; chainsSeen[ch.id] = 1;
-        var tm = L.topMeals(ch.items, t, 1)[0]; if (tm) cands.push({ place: p, chain: ch, est: false, meal: tm.meal, pct: tm.pct, rank: tm.score + p.dist / 1609.344 * 0.006 });
-      } else {
-        var key = L.cuisineKey(p); if (key === "default" || localCount >= localMax) return; localCount++;
-        var lm = L.topMeals(menus.CUISINE_MEALS[key], t, 1)[0]; if (lm) cands.push({ place: p, chain: null, est: true, meal: lm.meal, pct: lm.pct, rank: lm.score + p.dist / 1609.344 * 0.006 + 0.04 });
-      }
+      if (ch) { if (chainsSeen[ch.id]) return; chainsSeen[ch.id] = 1; }
+      else { if (L.cuisineKey(p) === "default" || localCount >= localMax) return; localCount++; }
+      var ev = L.placeOptions(p, menus, t, opts.tol), b = ev.all[0]; if (!b) return;
+      cands.push({ place: p, chain: ch, est: ev.est, local: ev.local, meal: b.meal, pct: b.pct, fits: b.fits, nFits: ev.fits.length,
+        rank: b.score + (b.fits ? 0 : 0.5) + p.dist / 1609.344 * 0.006 + (ev.local ? 0.04 : ev.est ? 0.01 : 0) });
     });
     return cands.sort(function (a, b) { return a.rank - b.rank; }).slice(0, limit);
   };

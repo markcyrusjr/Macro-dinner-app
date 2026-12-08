@@ -1,6 +1,6 @@
 /* Offline shell: cache-first for app files; map/location lookups always go to the network. */
-const CACHE = "macro-dinner-v1";
-const FILES = ["./", "index.html", "styles.css", "app.js", "logic.js", "recipes.js", "manifest.webmanifest",
+const CACHE = "macro-dinner-v2";
+const FILES = ["./", "index.html", "styles.css", "app.js", "logic.js", "recipes.js", "menus.js", "products.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

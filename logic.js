@@ -136,13 +136,13 @@
     return fmtNum(q) + " " + u;
   };
 
-  L.groceryText = function (groups, checkedMap) {
+  L.groceryText = function (groups, checkedMap, brandFn) {
     var out = ["Grocery list"];
     groups.forEach(function (g) {
       var items = g.items.filter(function (i) { return !(checkedMap && checkedMap[i.key]); });
       if (!items.length) return;
       out.push("", g.title.toUpperCase());
-      items.forEach(function (i) { out.push("☐ " + i.name + " — " + L.formatQty(i.qty, i.unit)); });
+      items.forEach(function (i) { var b = brandFn && brandFn(i.name); out.push("☐ " + i.name + " — " + L.formatQty(i.qty, i.unit) + (b ? " (" + b + ")" : "")); });
     });
     return out.join("\n");
   };
@@ -158,10 +158,86 @@
     if (imperial !== false) { var mi = m / 1609.344; return mi < 0.1 ? Math.round(m * 3.281 / 10) * 10 + " ft" : mi.toFixed(mi < 10 ? 1 : 0) + " mi"; }
     return m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km";
   };
+  /* Two-part query so big radii stay fast: every named place within a "near" radius (max ~3 mi for
+     restaurants, ~6 mi for groceries) plus branded (chain) places across the full radius. Each part is capped. */
   L.overpassQuery = function (lat, lon, radius, kind) {
-    var filt = kind === "grocery" ? '["shop"~"^(supermarket|greengrocer)$"]' : '["amenity"~"^(restaurant|fast_food)$"]';
-    return '[out:json][timeout:25];(nwr' + filt + '["name"](around:' + Math.round(radius) + ',' + lat + ',' + lon + '););out center tags 150;';
+    var g = kind === "grocery";
+    var near = Math.round(Math.min(radius, g ? 9656 : 4828)), full = Math.round(radius);
+    var ll = lat.toFixed(5) + "," + lon.toFixed(5);
+    var f = g ? '["shop"~"^(supermarket|greengrocer)$"]' : '["amenity"~"^(restaurant|fast_food)$"]';
+    var fb = g ? '["shop"~"^(supermarket|wholesale)$"]' : f;
+    return '[out:json][timeout:60];' +
+      'nwr' + f + '["name"](around:' + near + ',' + ll + ')->.n;.n out center tags ' + (g ? 150 : 350) + ';' +
+      (full > near ? 'nwr' + fb + '["brand"](around:' + full + ',' + ll + ')->.b;.b out center tags ' + (g ? 250 : 500) + ';' : '');
   };
+  L.MAX_RADIUS_MI = 50; L.MIN_RADIUS_MI = 1; L.DEFAULT_RADIUS_MI = 10;
+  L.clampMiles = function (v) { var n = parseFloat(v); if (!isFinite(n)) n = L.DEFAULT_RADIUS_MI; return Math.min(L.MAX_RADIUS_MI, Math.max(L.MIN_RADIUS_MI, Math.round(n * 10) / 10)); };
+  L.milesToMeters = function (mi) { return mi * 1609.344; };
+
+  /* ---- Chain matching + meal ranking ---- */
+  L.norm = function (s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’`.]/g, "").replace(/&/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  };
+  L.matchChain = function (place, chains) {
+    var names = [place.brand, place.name].filter(Boolean).map(L.norm);
+    for (var i = 0; i < chains.length; i++) {
+      var a = chains[i].a;
+      for (var j = 0; j < a.length; j++) {
+        var al = L.norm(a[j]);
+        for (var k = 0; k < names.length; k++) if (names[k] === al || names[k].indexOf(al + " ") === 0) return chains[i];
+      }
+    }
+    return null;
+  };
+  function toMeal(it) { return { name: it[0], cal: it[1], p: it[2], c: it[3], f: it[4] }; }
+  /* All orderable options: each main alone, and each main + one side. */
+  L.mealOptions = function (items) {
+    var mains = items.filter(function (i) { return i[5] !== "s"; }), sides = items.filter(function (i) { return i[5] === "s"; });
+    var out = [];
+    mains.forEach(function (m) {
+      var mm = toMeal(m); mm.main = m[0]; out.push(mm);
+      sides.forEach(function (s) { out.push({ name: m[0] + " + " + s[0], main: m[0], side: s[0], cal: m[1] + s[1], p: m[2] + s[2], c: m[3] + s[3], f: m[4] + s[4] }); });
+    });
+    return out;
+  };
+  L.topMeals = function (items, t, n) {
+    var seen = {};
+    return L.mealOptions(items).map(function (m) {
+      var d = L.deviation(m, t, 1); return { meal: m, score: d, pct: Math.max(0, Math.round(100 - d * 100)) };
+    }).sort(function (a, b) { return a.score - b.score; }).filter(function (x) {
+      if (seen[x.meal.main]) return false; seen[x.meal.main] = 1; return true;
+    }).slice(0, n || 3);
+  };
+  L.cuisineKey = function (place) { return L.tipsFor(place).key; };
+  /* Ranked "best matches near you": nearest location of each chain (published nutrition) plus nearby local
+     places with a known cuisine (estimates). Small penalties for distance and for being an estimate. */
+  L.bestMatches = function (places, menus, t, opts) {
+    opts = opts || {}; var limit = opts.limit || 10, localMax = opts.localMax || 40;
+    var chainsSeen = {}, localCount = 0, cands = [];
+    places.forEach(function (p) {
+      var ch = L.matchChain(p, menus.CHAINS);
+      if (ch) {
+        if (chainsSeen[ch.id]) return; chainsSeen[ch.id] = 1;
+        var tm = L.topMeals(ch.items, t, 1)[0]; if (tm) cands.push({ place: p, chain: ch, est: false, meal: tm.meal, pct: tm.pct, rank: tm.score + p.dist / 1609.344 * 0.006 });
+      } else {
+        var key = L.cuisineKey(p); if (key === "default" || localCount >= localMax) return; localCount++;
+        var lm = L.topMeals(menus.CUISINE_MEALS[key], t, 1)[0]; if (lm) cands.push({ place: p, chain: null, est: true, meal: lm.meal, pct: lm.pct, rank: lm.score + p.dist / 1609.344 * 0.006 + 0.04 });
+      }
+    });
+    return cands.sort(function (a, b) { return a.rank - b.rank; }).slice(0, limit);
+  };
+
+  /* ---- Grocery products / store brands ---- */
+  L.productFor = function (name, products) { return { brand: products.PRODUCTS[name] || "", loose: products.LOOSE.indexOf(name) >= 0 }; };
+  L.storeBrandFor = function (storeName, products) {
+    var n = L.norm(storeName);
+    for (var i = 0; i < products.STORES.length; i++) {
+      var st = products.STORES[i];
+      for (var j = 0; j < st.m.length; j++) { var m = L.norm(st.m[j]); if (n === m || n.indexOf(m + " ") === 0 || n.indexOf(" " + m) >= 0) return st; }
+    }
+    return null;
+  };
+
   L.OVERPASS_ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 
   L.parseOverpass = function (json, lat, lon) {

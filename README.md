@@ -1,8 +1,8 @@
 # Macro Dinner (PWA)
 
 Static, no build step, no API keys. Enter calories/macros, then pick:
-- **Eat out**: nearby restaurants (OpenStreetMap Overpass, Nominatim fallback) + general macro-friendly order ideas by cuisine.
-- **Eat in**: 45 built-in dinners ranked by fit; add dinners to a plan -> combined grocery list (checkboxes saved locally, share/copy, nearby stores).
+- **Eat out**: "Best matches near you" — specific meals ranked by fit to your target. Chain restaurants (37 chains, 200+ items in `menus.js`) use published nutrition; local places get Estimate meals for their cuisine. Typed-in search radius in miles (1–50).
+- **Eat in**: 45 built-in dinners ranked by fit; add dinners to a plan -> combined grocery list with name-brand product suggestions (`products.js`), nearby grocery stores, and the picked store's store brand. Checkboxes saved locally, share/copy.
 
 ## Run locally
 `python3 -m http.server 8000` then open http://localhost:8000 (service worker works on localhost).

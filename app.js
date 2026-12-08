@@ -2,6 +2,7 @@
   "use strict";
   var L = window.MDLogic;
   var RECIPES = L.loadRecipes(window.RECIPES);
+  var MENUS = window.MENUS, PRODUCTS = window.PRODUCTS;
   var $app = document.getElementById("app");
   var $title = document.getElementById("title");
   var $back = document.getElementById("backBtn");
@@ -9,13 +10,13 @@
   /* ---------- state ---------- */
   var KEY = "macroDinner.v1";
   var DEF = { mode: "meal", meal: { cal: "", p: "", c: "", f: "" }, daily: { cal: "", p: "", c: "", f: "" }, eaten: { cal: "", p: "", c: "", f: "" },
-    plan: [], checked: {}, radius: 3219, lastLoc: null, iosHintDismissed: false };
+    plan: [], checked: {}, radiusMi: 10, store: null, lastLoc: null, iosHintDismissed: false };
   var S = load();
   function load() { try { var o = JSON.parse(localStorage.getItem(KEY)); return Object.assign({}, DEF, o || {}); } catch (e) { return Object.assign({}, DEF); } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
   var ui = { view: "home", flt: "all", q: "", shown: 15 };
-  var imperial = /(-US|-LR|-MM|-GB)$/.test(navigator.language || "en-US") || (navigator.language || "") === "en";
+  var imperial = true; // miles
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(msg) { var t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2200); }
@@ -127,7 +128,7 @@
         return nominatimFallback(lat, lon, radius, kind).catch(function () { return Promise.reject(last || new Error("Map data service unavailable")); });
       }
       var ep = L.OVERPASS_ENDPOINTS[i++];
-      return fetchTimeout(ep, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, 20000)
+      return fetchTimeout(ep, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, 45000)
         .then(function (r) { if (!r.ok) throw new Error("Map service busy (" + r.status + ")"); return r.json(); })
         .then(function (j) { if (!j.elements) throw new Error((j.error || "Map service error")); return L.parseOverpass(j, lat, lon); })
         .catch(function (e) { last = e; return next(); });
@@ -142,15 +143,16 @@
       .then(function (a) { if (!a.length) throw new Error("Couldn't find that place. Try a ZIP code or 'City, State'."); return { lat: parseFloat(a[0].lat), lon: parseFloat(a[0].lon), label: a[0].display_name.split(",").slice(0, 3).join(",") }; });
   }
 
-  function refreshPlaces(kind) { if (kind === "out" && ui.view === "out") viewOut(); else if (kind === "store" && ui.view === "grocery") renderStoreBox(); }
+  function refreshPlaces(kind) { if (kind === "out" && ui.view === "out") viewOut(); else if (kind === "store" && (ui.view === "grocery" || ui.view === "in")) renderStoreBox(); }
 
   function runSearch(kind, loc) {
     var st = P[kind]; st.status = "loading"; st.loc = loc; st.error = ""; st.shown = 25; refreshPlaces(kind);
     S.lastLoc = loc; save();
-    return overpass(loc.lat, loc.lon, S.radius, kind === "out" ? "restaurant" : "grocery").then(function (pl) {
+    var rad = L.milesToMeters(L.clampMiles(S.radiusMi));
+    return overpass(loc.lat, loc.lon, rad, kind === "out" ? "restaurant" : "grocery").then(function (pl) {
       pl = pl.filter(function (x) { return kind === "out" ? (x.kind === "restaurant" || x.kind === "fast_food") : (x.kind === "supermarket" || x.kind === "greengrocer"); });
       st.places = pl; st.status = "done"; st.type = "all"; st.cuisine = "all";
-      try { localStorage.setItem("macroDinner.cache." + kind, JSON.stringify({ t: Date.now(), loc: loc, radius: S.radius, places: pl.slice(0, 80) })); } catch (e) {}
+      try { localStorage.setItem("macroDinner.cache." + kind, JSON.stringify({ t: Date.now(), loc: loc, radiusMi: S.radiusMi, places: pl.slice(0, 80) })); } catch (e) {}
     }).catch(function (e) {
       st.status = "error"; st.error = (navigator.onLine === false ? "You're offline. " : "") + (e && e.message ? e.message : "Couldn't load nearby places.");
     }).then(function () { refreshPlaces(kind); });
@@ -166,15 +168,10 @@
     var st = P[kind]; st.status = "locating"; st.error = ""; refreshPlaces(kind);
     geocode(q.trim()).then(function (loc) { return runSearch(kind, loc); }).catch(function (e) { st.status = "needloc"; st.error = e.message || "Lookup failed"; st.manual = true; refreshPlaces(kind); });
   }
-  function radiusOptions() {
-    var opts = imperial ? [[805, "0.5 mi"], [1609, "1 mi"], [3219, "2 mi"], [8047, "5 mi"], [16093, "10 mi"]] : [[500, "0.5 km"], [1000, "1 km"], [2000, "2 km"], [5000, "5 km"], [10000, "10 km"]];
-    var cur = S.radius; if (!opts.some(function (o) { return o[0] === cur; })) { S.radius = opts[2][0]; }
-    return opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.radius ? " selected" : "") + ">" + o[1] + "</option>"; }).join("");
-  }
   function locControls(kind) {
     var st = P[kind];
     var h = '<div class="row" style="gap:8px"><button class="btn" data-act="locate" data-kind="' + kind + '" style="flex:2">📍 ' + (st.status === "idle" ? "Use my location" : "Refresh near me") + '</button>' +
-      '<label class="f" style="flex:1">Radius<select data-act="radius" data-kind="' + kind + '" style="margin-top:2px;padding:12px 8px">' + radiusOptions() + '</select></label></div>';
+      '<label class="f" style="flex:1">Miles<input type="number" inputmode="decimal" min="' + L.MIN_RADIUS_MI + '" max="' + L.MAX_RADIUS_MI + '" step="1" data-act="radius" data-kind="' + kind + '" value="' + L.clampMiles(S.radiusMi) + '" aria-label="Search radius in miles" style="margin-top:2px;padding:12px 8px;text-align:center"></label></div>';
     if (st.manual || st.status === "needloc") {
       h += '<form data-act="manual" data-kind="' + kind + '" style="margin-top:10px"><label class="f">Or enter a city / ZIP<div class="row"><input name="q" type="text" placeholder="e.g. 10001 or Austin, TX" autocomplete="postal-code" enterkeyhint="search"><button class="btn sm" style="margin-top:4px">Search</button></div></label></form>';
     } else if (st.status !== "loading" && st.status !== "locating") {
@@ -192,11 +189,11 @@
     var h = '<div class="card"><h2>Find restaurants nearby</h2>';
     if (L.hasTarget(t)) h += '<p class="mute small" style="margin-top:0">Your dinner target: <b>' + esc(macroLine(t)) + '</b></p>';
     h += locControls("out") + '</div>';
-    h += '<div class="note">Order ideas below are <b>general suggestions by cuisine type</b>, not real menu data or verified nutrition. Check the restaurant\'s own nutrition info when you can.</div>';
+    h += '<div class="note">Chain meals use each chain\'s <b>published nutrition</b> (standard recipe; menus change). Local places show an <b>Estimate</b> based on comparable dishes of that cuisine.</div>';
     if (st.status === "locating") h += '<div class="card"><span class="spin"></span>Finding your location…</div>';
     if (st.status === "loading") h += '<div class="card"><span class="spin"></span>Searching nearby restaurants…</div>';
     if ((st.status === "needloc" || st.status === "error") && st.error) h += '<div class="card err">' + esc(st.error) + (st.status === "error" ? '<br><button class="linkbtn" data-act="retry" data-kind="out">Try again</button>' : "") + '</div>';
-    if (st.status === "done") h += placesList("out");
+    if (st.status === "done") h += bestMatchesHtml() + '<h2 style="margin:18px 2px 8px">All nearby restaurants</h2>' + placesList("out");
     var keep = document.querySelector('form[data-act="manual"] input[name=q]'); var kv = keep ? keep.value : "";
     $app.innerHTML = h;
     var ni = document.querySelector('form[data-act="manual"] input[name=q]'); if (ni && kv) ni.value = kv;
@@ -204,7 +201,7 @@
   function cuisineCounts(list) { var m = {}; list.forEach(function (p) { p.cuisine.forEach(function (c) { m[c] = (m[c] || 0) + 1; }); }); return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }).slice(0, 14); }
   function placesList(kind) {
     var st = P[kind], list = st.places;
-    if (!list.length) return '<div class="card">No ' + (kind === "out" ? "restaurants" : "stores") + ' found within this radius. Try a larger radius or another place (map data is volunteer-maintained, so coverage varies).</div>';
+    if (!list.length) return '<div class="card">No ' + (kind === "out" ? "restaurants" : "stores") + ' found within this radius. Try more miles or another place (map data is volunteer-maintained, so coverage varies).</div>';
     var h = "";
     var filt = list.filter(function (p) {
       if (kind === "out") { if (st.type !== "all" && p.kind !== st.type) return false; if (st.cuisine !== "all" && p.cuisine.indexOf(st.cuisine) < 0) return false; }
@@ -231,13 +228,45 @@
       '<a class="btn sm alt" target="_blank" rel="noopener" href="' + (isIOS() ? L.googleMapsUrl(p) : L.appleMapsUrl(p)) + '">' + (isIOS() ? "Google" : "Apple") + ' Maps</a>' +
       (p.phone ? '<a class="btn sm alt" href="tel:' + esc(p.phone.replace(/[^+\d]/g, "")) + '">Call</a>' : "") +
       (/^https?:\/\//.test(p.website) ? '<a class="btn sm alt" target="_blank" rel="noopener" href="' + esc(p.website) + '">Website</a>' : "") + '</div>';
+    if (kind === "out") h += mealsForPlace(p);
+    if (kind === "store") {
+      var sb = L.storeBrandFor(p.name, PRODUCTS), picked = S.store && S.store.id === p.id;
+      if (sb) h += '<div class="small" style="margin-top:6px">Store brand: <b>' + esc(sb.brand) + '</b></div>';
+      h += '<button class="btn sm ' + (picked ? "" : "alt") + '" style="margin-top:8px" data-act="pickStore" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">' + (picked ? "✓ Shopping here" : "Shop here") + '</button>';
+    }
     if (kind === "out") {
       var tp = L.tipsFor(p);
-      h += '<details><summary>Macro-friendly order ideas</summary><ul class="t">' + tp.tips.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>' +
-        '<p class="small mute">' + (tp.cuisineKnown ? "General ideas for this cuisine type" : "General healthy-ordering tips (cuisine unknown)") + ', not this restaurant\'s actual menu.' + (L.hasTarget(tgt()) ? " Aim for " + esc(macroLine(tgt())) + "." : "") + '</p></details>';
+      h += '<details><summary>Ordering tips</summary><ul class="t">' + tp.tips.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>' +
+        '<p class="small mute">' + (tp.cuisineKnown ? "General tips for this cuisine type" : "General healthy-ordering tips") + '.' + (L.hasTarget(tgt()) ? " Aim for " + esc(macroLine(tgt())) + "." : "") + '</p></details>';
     }
     return h + "</div>";
   }
+
+
+  function macroBox(m) { return '<div class="macros"><div><b>' + m.cal + '</b>kcal</div><div><b>' + m.p + 'g</b>protein</div><div><b>' + m.c + 'g</b>carbs</div><div><b>' + m.f + 'g</b>fat</div></div>'; }
+  function badge(est) { return est ? '<span class="pill warn">Estimate</span>' : '<span class="pill">Published nutrition</span>'; }
+  function mapsBtn(p) { return '<a class="btn sm" target="_blank" rel="noopener" href="' + (isIOS() ? L.appleMapsUrl(p) : L.googleMapsUrl(p)) + '">Directions</a>'; }
+  function bestMatchesHtml() {
+    var t = tgt(), best = L.bestMatches(P.out.places, MENUS, t, { limit: 10 });
+    if (!best.length) return '<div class="card">No chain restaurants or places with a known cuisine nearby to match meals. Try more miles, or see the list below.</div>';
+    var h = '<h2 style="margin:6px 2px 8px">Best matches near you</h2>';
+    best.forEach(function (b, i) {
+      h += '<div class="card match"><div class="row sp" style="align-items:flex-start"><span class="rname">' + (i === 0 ? "⭐ " : "") + esc(b.meal.name) + '</span><span class="fit">' + b.pct + '%</span></div>' +
+        '<div class="small" style="margin:4px 0"><b>' + esc(b.chain ? b.chain.name : b.place.name) + '</b> · ' + L.fmtDist(b.place.dist, imperial) + (b.place.addr ? ' · ' + esc(b.place.addr) : '') + '</div>' +
+        badge(b.est) + (b.est ? '<span class="small mute"> typical ' + esc(L.prettyCuisine(L.cuisineKey(b.place).replace("_", " "))) + ' portion</span>' : '') + macroBox(b.meal) + mapsBtn(b.place) + '</div>';
+    });
+    return h;
+  }
+  function mealsForPlace(p) {
+    var t = tgt(), ch = L.matchChain(p, MENUS.CHAINS), est = !ch, key = L.cuisineKey(p);
+    var meals = ch ? L.topMeals(ch.items, t, 3) : L.topMeals(MENUS.CUISINE_MEALS[key], t, 3);
+    var h = '<div style="margin-top:10px"><div class="row sp"><b class="small">' + (ch ? "Best orders at " + esc(ch.name) : "Suggested meals" + (key === "default" ? " (cuisine unknown)" : "")) + '</b>' + badge(est) + '</div>';
+    meals.forEach(function (x) {
+      h += '<div class="meal"><div class="row sp"><span>' + esc(x.meal.name) + '</span><span class="fit small">' + x.pct + '%</span></div><div class="small mute">' + x.meal.cal + ' kcal · P ' + x.meal.p + 'g · C ' + x.meal.c + 'g · F ' + x.meal.f + 'g</div></div>';
+    });
+    return h + '</div>';
+  }
+  function storeBrandLine() { var s = S.store && L.storeBrandFor(S.store.name, PRODUCTS); return s || null; }
 
   /* ---------- EAT IN ---------- */
   function inPlan(id) { return S.plan.filter(function (x) { return x.id === id; })[0]; }
@@ -248,6 +277,7 @@
     var h = '<div class="card"><div class="small mute">Dinner target</div><b>' + esc(macroLine(t)) + '</b>' +
       '<p class="small mute" style="margin:6px 0 0">Ranked by closeness to your target. Each idea shows a suggested portion size that gets closest. Tap <b>Add to plan</b> on one or more dinners to build your grocery list.</p></div>';
     h += '<div class="note">Calories and macros are <b>estimates</b> for typical ingredients and brands. Actual values vary.</div>';
+    h += '<div class="card" id="storeBox"></div>';
     h += '<input type="search" id="rq" placeholder="Search dinners or ingredients" value="' + esc(ui.q) + '" style="margin:0 0 10px">';
     h += '<div class="chips">' + flts.map(function (x) { return '<button class="chip ' + (ui.flt === x[0] ? "on" : "") + '" data-act="flt" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>';
     if (!ranked.length) h += '<div class="card">No dinners match. Try clearing the search or filter.</div>';
@@ -256,6 +286,7 @@
     if (S.plan.length) h += '<button class="btn fab" data-act="goGrocery">🛒 Grocery list (' + S.plan.length + ' dinner' + (S.plan.length > 1 ? "s" : "") + ')</button>';
     var q = document.getElementById("rq"), focus = q && document.activeElement === q;
     $app.innerHTML = h;
+    renderStoreBox();
     var nq = document.getElementById("rq");
     if (focus && nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
   }
@@ -289,6 +320,9 @@
         '<button class="linkbtn" data-act="rm" data-id="' + r.id + '">Remove</button></div>';
     });
     h += '<p class="small mute" style="margin-bottom:0">Servings scale the list. Use 3 servings to cover three dinners or three people. Macros are estimates.</p></div>';
+    h += '<div class="card" id="storeBox"></div>';
+    var sbl = storeBrandLine();
+    if (S.store) h += '<div class="note">Shopping at <b>' + esc(S.store.name) + '</b>.' + (sbl && sbl.own ? ' This store mostly sells its own brand, so look for the ' + esc(sbl.brand) + ' version of each item.' : sbl ? ' Store-brand options (' + esc(sbl.brand) + ') are listed under each item.' : '') + '</div>';
     var total = 0, done = 0; groups.forEach(function (g) { g.items.forEach(function (i) { total++; if (S.checked[i.key]) done++; }); });
     h += '<div class="row sp" style="margin:4px 2px 8px"><b>' + done + ' of ' + total + ' checked</b><span><button class="linkbtn" data-act="clearChecked">Reset checks</button></span></div>';
     h += '<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn" data-act="share">Share / copy list</button></div>';
@@ -296,17 +330,22 @@
       h += '<div class="card"><h2>' + esc(g.title) + '</h2>';
       g.items.forEach(function (i) {
         var c = !!S.checked[i.key];
-        h += '<label class="item ' + (c ? "done" : "") + '"><input type="checkbox" data-act="chk" data-key="' + esc(i.key) + '" ' + (c ? "checked" : "") + '><span class="nm">' + esc(i.name) + '</span><span class="q">' + esc(L.formatQty(i.qty, i.unit)) + '</span></label>';
+        h += '<label class="item ' + (c ? "done" : "") + '"><input type="checkbox" data-act="chk" data-key="' + esc(i.key) + '" ' + (c ? "checked" : "") + '><span class="nm">' + esc(i.name) + productHtml(i.name) + '</span><span class="q">' + esc(L.formatQty(i.qty, i.unit)) + '</span></label>';
       });
       h += '</div>';
     });
-    h += '<div class="card" id="storeBox"></div>';
     $app.innerHTML = h;
     renderStoreBox();
   }
+  function productHtml(name) {
+    var pr = L.productFor(name, PRODUCTS), sb = storeBrandLine(), h = "";
+    if (pr.brand) h += '<span class="brand">' + esc(pr.brand) + '</span>';
+    if (sb && !pr.loose && !sb.own) h += '<span class="brand sb">Store brand: ' + esc(sb.brand) + '</span>';
+    return h;
+  }
   function renderStoreBox() {
     var box = document.getElementById("storeBox"); if (!box) return; var st = P.store;
-    var h = '<h2>Grocery stores near me</h2>' + locControls("store");
+    var h = '<h2>🛒 Grocery stores near you</h2>' + (S.store ? '<p class="small" style="margin-top:0">Shopping at <b>' + esc(S.store.name) + '</b></p>' : '<p class="small mute" style="margin-top:0">Find a store, then tap <b>Shop here</b> to see its store brand next to each item.</p>') + locControls("store");
     if (st.status === "locating") h += '<p><span class="spin"></span>Finding your location…</p>';
     if (st.status === "loading") h += '<p><span class="spin"></span>Searching nearby stores…</p>';
     if ((st.status === "needloc" || st.status === "error") && st.error) h += '<p class="err">' + esc(st.error) + '</p>';
@@ -315,7 +354,7 @@
     box.innerHTML = h; var ni = box.querySelector('input[name=q]'); if (ni && kv) ni.value = kv;
   }
   function shareList() {
-    var text = L.groceryText(L.aggregate(S.plan, RECIPES), S.checked);
+    var text = L.groceryText(L.aggregate(S.plan, RECIPES), S.checked, function (n) { return L.productFor(n, PRODUCTS).brand; });
     if (navigator.share) { navigator.share({ title: "Grocery list", text: text }).catch(function () {}); return; }
     copyText(text);
   }
@@ -354,12 +393,13 @@
       case "rm": S.plan = S.plan.filter(function (x) { return x.id !== el.dataset.id; }); save(); viewGrocery(); break;
       case "clearChecked": S.checked = {}; save(); viewGrocery(); break;
       case "share": shareList(); break;
+      case "pickStore": S.store = (S.store && S.store.id === el.dataset.id) ? null : { id: el.dataset.id, name: el.dataset.name }; save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); break;
     }
   });
   document.addEventListener("change", function (e) {
     var el = e.target;
     if (el.dataset.act === "chk") { if (el.checked) S.checked[el.dataset.key] = 1; else delete S.checked[el.dataset.key]; save(); var y = window.scrollY; viewGrocery(); window.scrollTo(0, y); }
-    if (el.dataset.act === "radius") { S.radius = parseInt(el.value, 10); save(); var st = P[el.dataset.kind]; if (st.loc && st.status === "done") runSearch(el.dataset.kind, st.loc); }
+    if (el.dataset.act === "radius") { S.radiusMi = L.clampMiles(el.value); el.value = S.radiusMi; save(); toast("Search radius: " + S.radiusMi + " mi"); var st = P[el.dataset.kind]; if (st.loc && st.status === "done") runSearch(el.dataset.kind, st.loc); }
   });
   document.addEventListener("submit", function (e) {
     var f = e.target; if (f.dataset.act !== "manual") return; e.preventDefault();

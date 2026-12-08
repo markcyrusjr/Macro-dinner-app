@@ -157,30 +157,105 @@ var CHAINS = [
 ];
 
 var CUISINE_MEALS = {
-  american:[["Grilled chicken breast, steamed veggies & baked potato",620,50,60,18],["6 oz sirloin, side salad & veggies",520,45,18,28],["Turkey club on wheat (no mayo) + side salad",650,40,55,28],["Cobb salad with grilled chicken, light dressing",650,45,18,44]],
-  burger:[["Single cheeseburger, lettuce-wrapped",450,30,8,33],["Single burger with lettuce & tomato",520,28,40,26],["Grilled chicken sandwich",450,35,42,15],["Single burger + side salad",600,30,45,32]],
-  pizza:[["2 slices thin-crust cheese pizza + side salad",520,22,52,24],["2 slices regular veggie pizza",480,20,60,18],["2 slices thin-crust chicken & veggie",450,26,40,20],["3 slices regular cheese pizza",850,36,100,32]],
-  italian:[["Grilled chicken with roasted vegetables",500,50,20,24],["Spaghetti marinara with grilled chicken (half portion)",620,42,75,15],["Grilled salmon with vegetables",560,42,15,36],["Chicken piccata with side veggies",620,48,22,36]],
-  mexican:[["Chicken burrito bowl (rice, beans, salsa, lettuce)",620,45,70,15],["3 grilled chicken tacos on corn tortillas",500,38,45,17],["Steak fajitas (half the tortillas)",720,50,55,32],["Chicken tortilla soup + side salad",420,30,35,17],["Chicken burrito (rice, beans, salsa, cheese)",950,55,110,30]],
-  chinese:[["Steamed chicken & broccoli with brown sauce + 1 cup rice",560,40,80,8],["Beef & broccoli + 1 cup steamed rice",640,35,80,18],["Shrimp with mixed vegetables + 1 cup rice",500,30,78,7],["Kung pao chicken (half order) + 1/2 cup rice",600,32,50,30],["General Tso's chicken + rice",1300,50,160,50]],
-  japanese:[["Chicken teriyaki with rice & salad",650,42,85,14],["Salmon teriyaki with rice",700,40,75,25],["Sashimi (10 pc) + miso soup + seaweed salad",430,50,20,15],["Beef udon soup",600,30,90,12]],
-  sushi:[["Sashimi (10 pc) + miso soup",360,48,6,14],["2 tuna or salmon rolls + miso soup",600,32,90,10],["Chirashi bowl",650,45,85,12],["Poke bowl with rice",620,40,75,16]],
-  thai:[["Chicken pad thai",900,40,110,32],["Chicken satay (4 skewers) + 1 cup jasmine rice",620,40,65,20],["Larb gai (chicken salad) + sticky rice",520,38,50,18],["Tom yum soup with shrimp + 1/2 cup rice",350,22,45,8],["Green curry with chicken + 1 cup rice",850,35,85,40]],
-  indian:[["Tandoori chicken (half) + dal + 1/2 cup rice",650,55,55,22],["Chicken tikka (no cream sauce) + side salad",450,50,12,22],["Chana masala + 1 cup basmati rice",650,20,100,18],["Chicken tikka masala + rice",950,45,90,45]],
-  mediterranean:[["Chicken shawarma plate (rice, salad, sauce on side)",700,48,65,26],["Chicken kebab plate with salad & hummus",620,50,35,30],["Falafel wrap",650,20,80,28],["Greek salad with grilled chicken",500,40,15,32]],
-  greek:[["Chicken souvlaki plate with salad & rice",650,48,60,22],["Gyro plate (meat, pita, tzatziki, salad)",800,40,60,45],["Greek salad with grilled chicken",500,40,15,32],["Grilled fish with lemon potatoes & greens",600,42,40,30]],
-  middle_eastern:[["Chicken shawarma plate (rice, salad, sauce on side)",700,48,65,26],["Chicken kebab plate with salad & hummus",620,50,35,30],["Falafel plate with hummus",780,22,85,40],["Chicken shawarma wrap",650,40,55,28]],
-  sandwich:[["Turkey sandwich on wheat, veggies, mustard",450,30,50,12],["Grilled chicken wrap",520,38,45,20],["Tuna salad sandwich",600,28,45,34],["Half turkey sandwich + cup of soup",420,25,48,13]],
-  salad:[["Grilled chicken salad, vinaigrette on side",450,40,20,24],["Salmon salad with vinaigrette",550,38,18,36],["Grain bowl with chicken",620,40,60,22],["Chicken Caesar salad",600,42,22,38]],
-  seafood:[["Grilled salmon, rice & vegetables",650,45,50,28],["Grilled shrimp skewers + rice & veggies",500,38,55,12],["Broiled cod with baked potato & veggies",520,42,55,12],["Fried fish basket with fries",1100,40,100,60]],
-  steak_house:[["6 oz sirloin, steamed broccoli & baked potato",600,50,60,16],["8 oz filet with vegetables",550,58,10,30],["Grilled chicken with vegetables",450,55,12,18],["12 oz ribeye with mashed potatoes",1200,70,35,85]],
-  chicken:[["Grilled chicken breast + 2 veggie sides",450,50,20,18],["3 grilled tenders + side salad",400,40,15,18],["Fried chicken sandwich",700,30,55,38],["Rotisserie quarter chicken (white) + beans",550,50,30,24]],
-  korean:[["Bibimbap with beef (light sauce)",650,35,85,18],["Bulgogi + 1 cup rice + kimchi",700,40,80,22],["Grilled chicken with rice & banchan",620,45,70,16],["Kimchi jjigae + 1/2 cup rice",500,30,45,22]],
-  vietnamese:[["Chicken pho",550,35,75,10],["Beef pho",600,35,75,15],["Grilled chicken vermicelli bowl",650,38,85,16],["2 fresh summer rolls with shrimp",280,16,40,6]],
-  breakfast:[["Veggie omelet + fruit",450,28,20,28],["2 eggs, turkey sausage, wheat toast",520,35,35,26],["Egg-white omelet + wheat toast",350,30,30,12],["Pancake stack with eggs",800,25,110,28]],
-  coffee_shop:[["Egg & cheese breakfast sandwich",400,20,35,20],["Protein box (eggs, cheese, fruit, bread)",450,23,40,23],["Turkey & cheese sandwich",500,28,48,20]],
-  bbq:[["Smoked turkey breast (6 oz), green beans & slaw",500,48,25,22],["Pulled chicken plate with 2 veggie sides",550,45,35,24],["Brisket (lean, 6 oz) + green beans",600,45,15,40],["Pulled pork sandwich + slaw",800,40,75,36]],
-  default:[["Grilled chicken with vegetables & rice",600,45,60,18],["Grilled fish with vegetables",500,40,25,24],["Large salad with grilled chicken",500,40,20,28],["Burger or sandwich with side salad",750,35,55,40]]
+  american:[
+    ["Grilled chicken breast, steamed veggies & baked potato",620,50,60,18],["6 oz sirloin, side salad & veggies",520,45,18,28],["Turkey club on wheat (no mayo) + side salad",650,40,55,28],
+    ["Cobb salad with grilled chicken, light dressing",650,45,18,44],["Meatloaf with mashed potatoes & green beans",750,42,55,38],["Grilled salmon with rice & asparagus",680,44,55,28],
+    ["Chicken Caesar wrap",600,38,48,28],["Roast turkey dinner with stuffing & vegetables",780,55,70,28],["Shrimp & grits",650,32,60,30],
+    ["Turkey burger with side salad",480,36,32,22],["Chicken & vegetable soup with bread",450,32,48,14],["Pulled chicken sandwich with coleslaw",620,42,62,20]],
+  burger:[
+    ["Single cheeseburger, lettuce-wrapped",450,30,8,33],["Single burger with lettuce & tomato",520,28,40,26],["Grilled chicken sandwich",450,35,42,15],["Single burger + side salad",600,30,45,32],
+    ["Turkey burger on wheat + side salad",520,38,40,22],["Double burger",850,55,42,52],["Grilled chicken wrap + side salad",580,40,45,26],
+    ["Black bean veggie burger",600,22,70,26],["Single burger, no bun, with steamed veggies",420,32,12,26],["Chicken Caesar salad",600,42,22,38]],
+  pizza:[
+    ["2 slices thin-crust cheese pizza + side salad",520,22,52,24],["2 slices regular veggie pizza",480,20,60,18],["2 slices thin-crust chicken & veggie",450,26,40,20],["3 slices regular cheese pizza",850,36,100,32],
+    ["1 slice regular cheese pizza + side salad",340,16,40,12],["2 slices grilled-chicken pizza",520,34,52,20],["Chicken Parmesan with side of pasta",1100,70,90,48],
+    ["Grilled chicken Caesar salad",600,42,22,38],["Stromboli (half) with salad",700,34,70,30],["Cauliflower-crust pizza (2 slices)",380,20,24,22],["2 slices pepperoni pizza",580,26,52,30],["Baked ziti (half portion)",650,28,85,22]],
+  italian:[
+    ["Grilled chicken with roasted vegetables",500,50,20,24],["Spaghetti marinara with grilled chicken (half portion)",620,42,75,15],["Grilled salmon with vegetables",560,42,15,36],["Chicken piccata with side veggies",620,48,22,36],
+    ["Eggplant Parmesan with marinara",680,24,60,38],["Chicken Parmesan with spaghetti",1050,70,95,42],["Pasta primavera with shrimp",700,38,85,22],["Minestrone + grilled chicken",480,45,45,14],
+    ["Shrimp scampi (half portion of pasta)",600,36,55,24],["Penne with marinara & meatballs",850,38,90,36],["Baked salmon with vegetables & rice",650,44,50,28],["Lasagna (small portion) + side salad",750,40,60,38]],
+  mexican:[
+    ["Chicken burrito bowl (rice, beans, salsa, lettuce)",620,45,70,15],["3 grilled chicken tacos on corn tortillas",500,38,45,17],["Steak fajitas (half the tortillas)",720,50,55,32],["Chicken tortilla soup + side salad",420,30,35,17],
+    ["Chicken burrito (rice, beans, salsa, cheese)",950,55,110,30],["2 grilled fish tacos",420,30,38,16],["Chicken enchiladas (2) with rice & beans",780,48,70,34],
+    ["Carne asada plate (steak, rice, beans)",850,55,75,36],["Shrimp tacos (3) on corn tortillas",480,32,45,18],["Veggie burrito bowl (beans, rice, fajita veggies)",560,18,85,16],
+    ["Chicken quesadilla (half) + side salad",640,42,45,32],["Pollo asado plate with beans & rice",720,52,70,24]],
+  chinese:[
+    ["Steamed chicken & broccoli with brown sauce + 1 cup rice",560,40,80,8],["Beef & broccoli + 1 cup steamed rice",640,35,80,18],["Shrimp with mixed vegetables + 1 cup rice",500,30,78,7],["Kung pao chicken (half order) + 1/2 cup rice",600,32,50,30],
+    ["General Tso's chicken + rice",1300,50,160,50],["Moo shu chicken (2 pancakes) + 1/2 cup rice",560,36,55,20],["Chicken lo mein (half order)",650,32,80,22],
+    ["Mapo tofu + 1 cup rice",620,24,80,22],["Steamed fish with ginger & scallion + rice",520,42,70,8],["Wonton soup + steamed chicken",420,38,40,12],
+    ["Egg drop soup + chicken with broccoli",380,34,30,14],["Hot & sour soup + steamed veggie dumplings (6)",400,18,55,12],["Beef chow fun",900,35,100,38]],
+  japanese:[
+    ["Chicken teriyaki with rice & salad",650,42,85,14],["Salmon teriyaki with rice",700,40,75,25],["Sashimi (10 pc) + miso soup + seaweed salad",430,50,20,15],["Beef udon soup",600,30,90,12],
+    ["Chicken ramen",650,38,80,18],["Bento box (chicken teriyaki, rice, salad)",780,45,100,20],["Sushi combo (8 pc nigiri) + miso",520,36,80,6],
+    ["Shrimp tempura + rice (half order)",700,24,85,28],["Chicken katsu curry with rice",950,42,120,30],["Yakitori chicken skewers (5) + rice",520,40,55,14],["Soba noodle soup with tofu",420,20,70,6]],
+  sushi:[
+    ["Sashimi (10 pc) + miso soup",360,48,6,14],["2 tuna or salmon rolls + miso soup",600,32,90,10],["Chirashi bowl",650,45,85,12],["Poke bowl with rice",620,40,75,16],
+    ["Salmon nigiri (6 pc) + seaweed salad",450,32,55,12],["Rainbow roll + miso soup",520,28,75,12],["Brown-rice veggie roll (2) + edamame",520,18,85,10],
+    ["Spicy tuna roll (2) + miso",620,34,80,18],["Poke bowl, brown rice, salmon",650,38,65,24],["Sashimi platter (15 pc)",520,72,6,20],["California roll (2) + miso",560,16,90,14]],
+  thai:[
+    ["Chicken pad thai",900,40,110,32],["Chicken satay (4 skewers) + 1 cup jasmine rice",620,40,65,20],["Larb gai (chicken salad) + sticky rice",520,38,50,18],["Tom yum soup with shrimp + 1/2 cup rice",350,22,45,8],
+    ["Green curry with chicken + 1 cup rice",850,35,85,40],["Basil chicken (pad kra pao) + 1 cup rice",720,38,80,26],["Pad see ew with chicken",850,36,100,32],
+    ["Steamed fish with lime & chili + rice",520,44,60,12],["Tom kha gai (chicken coconut soup)",450,28,25,26],["Chicken pad thai (half order) + side salad",520,25,60,18],["Tofu stir-fry with vegetables + rice",600,22,80,20]],
+  indian:[
+    ["Tandoori chicken (half) + dal + 1/2 cup rice",650,55,55,22],["Chicken tikka (no cream sauce) + side salad",450,50,12,22],["Chana masala + 1 cup basmati rice",650,20,100,18],["Chicken tikka masala + rice",950,45,90,45],
+    ["Lamb vindaloo + rice",900,42,80,45],["Dal + roti (2) + raita",620,24,90,16],["Chicken saag (spinach) + 1 cup rice",700,48,70,24],
+    ["Palak paneer + 1/2 cup rice",750,26,55,48],["Tandoori fish + dal + salad",560,52,25,28],["Vegetable biryani",700,14,110,22],["Chicken biryani",850,42,95,32],["Chicken korma + naan",1100,42,85,65]],
+  mediterranean:[
+    ["Chicken shawarma plate (rice, salad, sauce on side)",700,48,65,26],["Chicken kebab plate with salad & hummus",620,50,35,30],["Falafel wrap",650,20,80,28],["Greek salad with grilled chicken",500,40,15,32],
+    ["Beef/lamb kebab plate with rice & salad",800,45,65,38],["Chicken shawarma wrap",650,40,55,28],["Grilled fish plate with rice & salad",560,42,55,18],
+    ["Falafel plate with hummus & salad",780,22,85,40],["Lentil soup + chicken kebab",520,40,40,20],["Veggie plate (hummus, tabbouleh, pita)",620,18,80,26],["Kofta kebab plate",780,42,55,42]],
+  greek:[
+    ["Chicken souvlaki plate with salad & rice",650,48,60,22],["Gyro plate (meat, pita, tzatziki, salad)",800,40,60,45],["Greek salad with grilled chicken",500,40,15,32],["Grilled fish with lemon potatoes & greens",600,42,40,30],
+    ["Pork souvlaki plate",700,42,55,34],["Chicken gyro wrap",700,42,60,32],["Greek lemon chicken with potatoes",720,50,45,36],
+    ["Grilled shrimp with rice & salad",500,38,55,12],["Vegetarian moussaka (small)",520,16,45,30],["Spanakopita + Greek salad",560,16,45,34],["Lamb chops with potatoes",850,52,35,55]],
+  middle_eastern:[
+    ["Chicken shawarma plate (rice, salad, sauce on side)",700,48,65,26],["Chicken kebab plate with salad & hummus",620,50,35,30],["Falafel plate with hummus",780,22,85,40],["Chicken shawarma wrap",650,40,55,28],
+    ["Lamb shawarma plate",820,40,60,45],["Mixed grill platter (chicken & kofta)",900,55,55,50],["Chicken kebab wrap",620,42,50,26],
+    ["Lentil soup + grilled chicken",480,42,35,16],["Grilled fish with rice",560,42,55,18],["Hummus & pita + side salad",520,16,70,20],["Shish tawook (chicken skewers) with rice",680,50,60,24]],
+  sandwich:[
+    ["Turkey sandwich on wheat, veggies, mustard",450,30,50,12],["Grilled chicken wrap",520,38,45,20],["Tuna salad sandwich",600,28,45,34],["Half turkey sandwich + cup of soup",420,25,48,13],
+    ["Roast beef sandwich on rye",550,38,50,20],["Chicken salad sandwich",560,30,45,28],["Veggie sandwich with hummus",420,14,60,14],
+    ["Club sandwich (turkey, bacon) on wheat",700,40,55,34],["Pastrami on rye",760,38,50,44],["Grilled cheese + tomato soup",720,24,70,38],["Chicken Caesar wrap",600,38,48,28],["Turkey & avocado wrap",520,32,45,24]],
+  salad:[
+    ["Grilled chicken salad, vinaigrette on side",450,40,20,24],["Salmon salad with vinaigrette",550,38,18,36],["Grain bowl with chicken",620,40,60,22],["Chicken Caesar salad",600,42,22,38],
+    ["Steak salad with vinaigrette",560,42,18,34],["Shrimp salad",400,34,18,20],["Mediterranean bowl with falafel & hummus",620,20,65,30],
+    ["Cobb salad (light dressing)",650,45,18,44],["Tuna salad (no bread)",420,38,12,24],["Veggie Buddha bowl",520,18,65,20],["Turkey & avocado salad",480,36,20,28]],
+  seafood:[
+    ["Grilled salmon, rice & vegetables",650,45,50,28],["Grilled shrimp skewers + rice & veggies",500,38,55,12],["Broiled cod with baked potato & veggies",520,42,55,12],["Fried fish basket with fries",1100,40,100,60],
+    ["Blackened fish tacos (3)",560,38,50,22],["Seafood pasta (shrimp & scallops, half portion)",650,40,70,20],["Grilled tuna steak with vegetables",520,50,15,28],
+    ["Lobster tail with rice & vegetables",520,48,50,14],["Shrimp cocktail + side salad",250,36,12,4],["Clam chowder (bowl) + grilled fish",620,42,45,30],["Baked haddock with rice & broccoli",480,42,50,10]],
+  steak_house:[
+    ["6 oz sirloin, steamed broccoli & baked potato",600,50,60,16],["8 oz filet with vegetables",550,58,10,30],["Grilled chicken with vegetables",450,55,12,18],["12 oz ribeye with mashed potatoes",1200,70,35,85],
+    ["6 oz filet, side salad (no dressing)",420,46,8,22],["8 oz sirloin, steamed vegetables",480,54,10,24],["Grilled salmon with asparagus",560,46,12,36],
+    ["Prime rib (8 oz) with baked potato",950,60,50,55],["Grilled shrimp with vegetables",380,38,12,18],["10 oz sirloin + salad",520,62,10,24],["Steak & shrimp combo (6 oz + shrimp)",620,60,15,34]],
+  chicken:[
+    ["Grilled chicken breast + 2 veggie sides",450,50,20,18],["3 grilled tenders + side salad",400,40,15,18],["Fried chicken sandwich",700,30,55,38],["Rotisserie quarter chicken (white) + beans",550,50,30,24],
+    ["Rotisserie half chicken (white), no skin + 2 veggie sides",560,65,15,26],["6 grilled wings (dry rub) + celery",430,52,2,24],["Chicken Caesar salad",600,42,22,38],
+    ["Grilled chicken wrap",520,38,45,20],["Fried chicken (3 pc) with mac & cheese",1100,55,75,62],["Chicken & rice bowl",620,44,70,16],["Chicken noodle soup + side salad",350,28,30,12]],
+  korean:[
+    ["Bibimbap with beef (light sauce)",650,35,85,18],["Bulgogi + 1 cup rice + kimchi",700,40,80,22],["Grilled chicken with rice & banchan",620,45,70,16],["Kimchi jjigae + 1/2 cup rice",500,30,45,22],
+    ["Korean BBQ chicken (light sauce) + rice + lettuce",650,46,70,18],["Japchae (glass noodles) with beef",600,22,80,20],["Spicy pork (jeyuk) + rice",820,40,85,34],
+    ["Tofu stew (sundubu) + 1/2 cup rice",480,26,40,24],["Galbi (short rib) + rice",900,45,70,48],["Grilled mackerel + rice + banchan",620,42,60,24],["Vegetable bibimbap + fried egg",580,20,85,16]],
+  vietnamese:[
+    ["Chicken pho",550,35,75,10],["Beef pho",600,35,75,15],["Grilled chicken vermicelli bowl",650,38,85,16],["2 fresh summer rolls with shrimp",280,16,40,6],
+    ["Grilled pork vermicelli bowl",720,34,85,26],["Banh mi (grilled chicken)",560,32,60,20],["Lemongrass chicken with rice",650,42,70,20],
+    ["Banh mi (pork)",650,28,60,32],["Rice plate with grilled shrimp",580,36,70,14],["Vegetarian pho with tofu",480,18,70,12],["Grilled chicken spring roll plate + rice",620,40,70,18]],
+  breakfast:[
+    ["Veggie omelet + fruit",450,28,20,28],["2 eggs, turkey sausage, wheat toast",520,35,35,26],["Egg-white omelet + wheat toast",350,30,30,12],["Pancake stack with eggs",800,25,110,28],
+    ["Spinach & feta omelet + side salad",500,32,15,34],["Egg white scramble with veggies + fruit",320,26,25,12],["Turkey bacon, eggs & wheat toast",480,34,30,24],
+    ["Breakfast burrito (egg & chicken)",650,38,55,30],["Greek yogurt parfait with granola",380,20,50,10],["French toast with berries",650,16,90,24],["Steak & eggs with toast",800,60,30,50]],
+  coffee_shop:[
+    ["Egg & cheese breakfast sandwich",400,20,35,20],["Protein box (eggs, cheese, fruit, bread)",450,23,40,23],["Turkey & cheese sandwich",500,28,48,20],
+    ["Egg white & spinach wrap",320,22,34,10],["Turkey avocado wrap",520,32,45,24],["Greek yogurt with berries & granola",380,20,50,10],
+    ["Chicken Caesar salad",600,42,22,38],["Veggie & hummus sandwich on whole grain",420,14,60,14],["Oatmeal with nuts & berries",420,12,65,12],["Chicken salad sandwich",560,30,45,28]],
+  bbq:[
+    ["Smoked turkey breast (6 oz), green beans & slaw",500,48,25,22],["Pulled chicken plate with 2 veggie sides",550,45,35,24],["Brisket (lean, 6 oz) + green beans",600,45,15,40],["Pulled pork sandwich + slaw",800,40,75,36],
+    ["Smoked chicken (half, no skin) + 2 veggie sides",620,62,20,32],["Chopped brisket sandwich + slaw",850,48,70,42],["Smoked turkey sandwich + green beans",520,44,50,16],
+    ["Ribs (half rack) + slaw",900,45,30,66],["Chicken salad plate",480,38,20,28],["Grilled chicken plate with baked beans & slaw",650,50,60,24],["Burnt ends (6 oz) + green beans",780,42,20,58]],
+  default:[
+    ["Grilled chicken with vegetables & rice",600,45,60,18],["Grilled fish with vegetables",500,40,25,24],["Large salad with grilled chicken",500,40,20,28],["Burger or sandwich with side salad",750,35,55,40],
+    ["Grilled chicken sandwich on wheat + side salad",520,38,45,18],["Turkey club on wheat",600,38,50,26],["6 oz sirloin with vegetables",480,48,15,24],
+    ["Chicken soup + half sandwich",450,32,45,14],["Salmon with rice & vegetables",650,44,55,26],["Veggie wrap + fruit",420,14,60,14],["Chicken Caesar wrap",600,38,48,28],["Shrimp with rice & vegetables",480,36,55,12]]
 };
 var M = { CHAINS: CHAINS, CUISINE_MEALS: CUISINE_MEALS };
 if (typeof module !== "undefined" && module.exports) module.exports = M; else root.MENUS = M;

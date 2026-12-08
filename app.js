@@ -2,6 +2,7 @@
   "use strict";
   var L = window.MDLogic;
   var RECIPES = L.loadRecipes(window.RECIPES);
+  var KIND = { fast_food: "Fast food", cafe: "Café", food_court: "Food court", restaurant: "Restaurant" };
   var MENUS = window.MENUS, PRODUCTS = window.PRODUCTS;
   var $app = document.getElementById("app");
   var $title = document.getElementById("title");
@@ -150,7 +151,7 @@
     S.lastLoc = loc; save();
     var rad = L.milesToMeters(L.clampMiles(S.radiusMi));
     return overpass(loc.lat, loc.lon, rad, kind === "out" ? "restaurant" : "grocery").then(function (pl) {
-      pl = pl.filter(function (x) { return kind === "out" ? (x.kind === "restaurant" || x.kind === "fast_food") : (x.kind === "supermarket" || x.kind === "greengrocer"); });
+      pl = pl.filter(function (x) { return kind === "out" ? (x.kind === "restaurant" || x.kind === "fast_food" || x.kind === "cafe" || x.kind === "food_court") : (x.kind === "supermarket" || x.kind === "greengrocer"); });
       st.places = pl; st.status = "done"; st.type = "all"; st.cuisine = "all";
       try { localStorage.setItem("macroDinner.cache." + kind, JSON.stringify({ t: Date.now(), loc: loc, radiusMi: S.radiusMi, places: pl.slice(0, 80) })); } catch (e) {}
     }).catch(function (e) {
@@ -209,7 +210,7 @@
     });
     if (kind === "out") {
       var cs = cuisineCounts(list);
-      h += '<div class="chips">' + [["all", "All"], ["restaurant", "Sit-down"], ["fast_food", "Fast food"]].map(function (x) { return '<button class="chip ' + (st.type === x[0] ? "on" : "") + '" data-act="ptype" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>';
+      h += '<div class="chips">' + [["all", "All"], ["restaurant", "Sit-down"], ["fast_food", "Fast food"], ["cafe", "Cafés"], ["food_court", "Food courts"]].map(function (x) { return '<button class="chip ' + (st.type === x[0] ? "on" : "") + '" data-act="ptype" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>';
       if (cs.length) h += '<div class="chips"><button class="chip ' + (st.cuisine === "all" ? "on" : "") + '" data-act="pcuisine" data-v="all">Any cuisine</button>' + cs.map(function (c) { return '<button class="chip ' + (st.cuisine === c ? "on" : "") + '" data-act="pcuisine" data-v="' + esc(c) + '">' + esc(L.prettyCuisine(c)) + '</button>'; }).join("") + '</div>';
     }
     h += '<p class="small mute">' + filt.length + ' found near ' + esc(st.loc.label || "you") + ', closest first. Data © OpenStreetMap contributors.</p>';
@@ -220,7 +221,7 @@
   function placeCard(p, kind) {
     var h = '<div class="card place"><div class="row sp"><span class="rname">' + esc(p.name) + '</span><span class="pill">' + L.fmtDist(p.dist, imperial) + '</span></div>';
     var meta = [];
-    if (kind === "out") { meta.push(p.kind === "fast_food" ? "Fast food" : "Restaurant"); p.cuisine.slice(0, 3).forEach(function (c) { meta.push(L.prettyCuisine(c)); }); if (p.diet.vegan === "yes" || p.diet.vegan === "only") meta.push("Vegan options"); else if (p.diet.vegetarian === "yes" || p.diet.vegetarian === "only") meta.push("Vegetarian options"); }
+    if (kind === "out") { meta.push(KIND[p.kind] || "Restaurant"); p.cuisine.slice(0, 3).forEach(function (c) { meta.push(L.prettyCuisine(c)); }); if (p.diet.vegan === "yes" || p.diet.vegan === "only") meta.push("Vegan options"); else if (p.diet.vegetarian === "yes" || p.diet.vegetarian === "only") meta.push("Vegetarian options"); }
     else meta.push(p.kind === "greengrocer" ? "Produce" : "Supermarket");
     h += '<div class="small mute">' + esc(meta.join(" · ")) + (p.addr ? " · " + esc(p.addr) : "") + '</div>';
     if (p.hours) h += '<div class="small mute">Hours: ' + esc(p.hours.length > 70 ? p.hours.slice(0, 70) + "…" : p.hours) + '</div>';
@@ -246,6 +247,11 @@
   function macroBox(m) { return '<div class="macros"><div><b>' + m.cal + '</b>kcal</div><div><b>' + m.p + 'g</b>protein</div><div><b>' + m.c + 'g</b>carbs</div><div><b>' + m.f + 'g</b>fat</div></div>'; }
   function badge(est, local) { return local ? '<span class="pill warn">Estimate</span>' : est ? '<span class="pill warn">Est.</span>' : '<span class="pill ok">Published nutrition</span>'; }
   function mapsBtn(p) { return '<a class="btn sm" target="_blank" rel="noopener" href="' + (isIOS() ? L.appleMapsUrl(p) : L.googleMapsUrl(p)) + '">Directions</a>'; }
+  function localCuisineLabel(p) {
+    var g = L.cuisineGuess(p);
+    if (g.key === "default") return "typical American / diner-style";
+    return "typical " + esc(L.prettyCuisine(g.key.replace("_", " "))) + (g.how === "name" ? " (guessed from name)" : "");
+  }
   function tolSeg() {
     return '<div class="seg small-seg" role="group" aria-label="How close a meal must be">' + ["strict", "normal", "loose"].map(function (k) {
       return '<button data-act="tol" data-v="' + k + '" class="' + ((S.tol || "normal") === k ? "on" : "") + '">' + L.TOL[k].label + '</button>'; }).join("") + '</div>';
@@ -257,7 +263,7 @@
     best.forEach(function (b, i) {
       h += '<div class="card match"><div class="row sp" style="align-items:flex-start"><span class="rname">' + (i === 0 ? "⭐ " : "") + esc(b.meal.name) + '</span><span class="fitb' + (b.fits ? "" : " off") + '">' + b.pct + '%</span></div>' +
         '<div class="small" style="margin:4px 0 6px"><b>' + esc(b.chain ? b.chain.name : b.place.name) + '</b> · ' + L.fmtDist(b.place.dist, imperial) + (b.place.addr ? ' · ' + esc(b.place.addr) : '') + '</div>' +
-        badge(b.est, b.local) + (b.local ? '<span class="small mute"> typical ' + esc(L.prettyCuisine(L.cuisineKey(b.place).replace("_", " "))) + ' portion</span>' : '') +
+        badge(b.est, b.local) + (b.local ? '<span class="small mute"> ' + localCuisineLabel(b.place) + '</span>' : '') +
         (b.nFits > 1 ? '<span class="small mute"> · ' + b.nFits + ' options fit here</span>' : '') + macroBox(b.meal) + mapsBtn(b.place) + '</div>';
     });
     return h;
@@ -268,7 +274,8 @@
   var SHOW_FIRST = 5, SHOW_CAP = 150;
   function mealsForPlace(p) {
     var t = tgt(), ev = L.placeOptions(p, MENUS, t, S.tol), open = P.out.expanded && P.out.expanded[p.id];
-    var title = ev.chain ? esc(ev.chain.name) : "Typical " + esc(L.prettyCuisine(ev.key.replace("_", " "))) + " meals";
+    var guess = ev.chain ? null : L.cuisineGuess(p);
+    var title = ev.chain ? esc(ev.chain.name) : (ev.key === "default" ? "Typical American / diner-style meals" : "Typical " + esc(L.prettyCuisine(ev.key.replace("_", " "))) + " meals") + (guess && guess.how === "name" ? " (cuisine guessed from name)" : "");
     var h = '<div class="opts"><div class="row sp"><b class="small">' + title + '</b>' + badge(ev.est, ev.local) + '</div>';
     if (ev.fits.length) {
       h += '<div class="count">' + ev.fits.length + ' option' + (ev.fits.length > 1 ? "s" : "") + ' fit your target</div>';

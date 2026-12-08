@@ -158,17 +158,24 @@
     if (imperial !== false) { var mi = m / 1609.344; return mi < 0.1 ? Math.round(m * 3.281 / 10) * 10 + " ft" : mi.toFixed(mi < 10 ? 1 : 0) + " mi"; }
     return m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km";
   };
-  /* Two-part query so big radii stay fast: every named place within a "near" radius (max ~3 mi for
-     restaurants, ~6 mi for groceries) plus branded (chain) places across the full radius. Each part is capped. */
+  /* Every named place across the FULL typed radius, fetched in distance rings (0-2, 2-5, 5-10, 10-25, 25-50 mi)
+     with a per-ring cap. Overpass output isn't sorted by distance, so one big capped query could drop nearby
+     places; rings keep nearby places complete (nearest ring allows up to 700) and still include far "hole in
+     the wall" places. Includes restaurants, fast food, cafés and food courts; nodes, ways, relations. */
+  L.EAT_AMENITIES = "restaurant|fast_food|cafe|food_court";
   L.overpassQuery = function (lat, lon, radius, kind) {
     var g = kind === "grocery";
-    var near = Math.round(Math.min(radius, g ? 9656 : 4828)), full = Math.round(radius);
     var ll = lat.toFixed(5) + "," + lon.toFixed(5);
-    var f = g ? '["shop"~"^(supermarket|greengrocer)$"]' : '["amenity"~"^(restaurant|fast_food)$"]';
-    var fb = g ? '["shop"~"^(supermarket|wholesale)$"]' : f;
-    return '[out:json][timeout:60];' +
-      'nwr' + f + '["name"](around:' + near + ',' + ll + ')->.n;.n out center tags ' + (g ? 150 : 350) + ';' +
-      (full > near ? 'nwr' + fb + '["brand"](around:' + full + ',' + ll + ')->.b;.b out center tags ' + (g ? 250 : 500) + ';' : '');
+    var f = g ? '["shop"~"^(supermarket|greengrocer)$"]' : '["amenity"~"^(' + L.EAT_AMENITIES + ')$"]';
+    var R = Math.round(radius), q = '[out:json][timeout:90];', prev = 0;
+    var bounds = [3219, 8047, 16093, 40234, 80467];
+    for (var i = 0; i < bounds.length; i++) {
+      var b = Math.min(bounds[i], R);
+      var sel = function (r) { return 'nwr' + f + '["name"](around:' + r + ',' + ll + ')'; };
+      q += (prev === 0 ? sel(b) : '(' + sel(b) + ';-' + sel(prev) + ';)') + ';out center tags ' + (prev === 0 ? (g ? 200 : 1500) : (g ? 100 : 500)) + ';';
+      prev = b; if (b >= R) break;
+    }
+    return q;
   };
   L.MAX_RADIUS_MI = 50; L.MIN_RADIUS_MI = 1; L.DEFAULT_RADIUS_MI = 10;
   L.clampMiles = function (v) { var n = parseFloat(v); if (!isFinite(n)) n = L.DEFAULT_RADIUS_MI; return Math.min(L.MAX_RADIUS_MI, Math.max(L.MIN_RADIUS_MI, Math.round(n * 10) / 10)); };
@@ -251,7 +258,31 @@
     return { fits: fits, closest: fits.length ? [] : all.slice(0, 3), all: all };
   };
   L.topMeals = function (items, t, n) { return L.evaluate(L.mealOptions(items), t).all.slice(0, n || 3); };
-  L.cuisineKey = function (place) { return L.tipsFor(place).key; };
+  /* Cuisine for estimates: OSM cuisine tags, then keywords in the name, else "default"
+     (generic American / diner-style). Always an Estimate. */
+  /* ordered: specific cuisines before generic words like grill/kitchen */
+  L.NAME_CUISINES = [
+    ["pizza", ["pizza", "pizzeria", "pies"]], ["thai", ["thai"]], ["sushi", ["sushi", "poke", "omakase"]], ["japanese", ["japanese", "hibachi", "teriyaki", "izakaya", "ramen"]],
+    ["vietnamese", ["pho", "vietnamese", "banh mi"]], ["korean", ["korean", "seoul", "bibimbap"]],
+    ["chinese", ["chinese", "wok", "dumpling", "szechuan", "sichuan", "hunan", "chow"]], ["mexican", ["taco", "tacos", "taqueria", "burrito", "mexican", "cantina", "tortas", "carnitas", "birria"]],
+    ["indian", ["indian", "curry", "tandoor", "tandoori", "masala", "biryani"]], ["greek", ["greek", "souvlaki"]],
+    ["middle_eastern", ["halal", "shawarma", "kebab", "kabob", "falafel", "gyro", "gyros", "mediterranean", "lebanese", "turkish", "pita"]],
+    ["bbq", ["bbq", "barbecue", "barbeque", "smokehouse"]], ["steak_house", ["steakhouse", "steak house", "steak"]], ["seafood", ["seafood", "lobster", "oyster", "crab", "fish"]],
+    ["chicken", ["wings", "wing", "chicken"]], ["burger", ["burger", "burgers", "hamburger", "smash"]], ["sandwich", ["deli", "sandwich", "sandwiches", "sub", "subs", "hoagie", "panini"]],
+    ["salad", ["salad", "salads"]], ["breakfast", ["diner", "breakfast", "brunch", "pancake", "waffle", "bagel", "bagels"]], ["coffee_shop", ["cafe", "coffee", "bakery", "espresso", "donut", "doughnuts"]],
+    ["italian", ["italian", "pasta", "trattoria", "ristorante", "cucina", "osteria"]], ["american", ["grill", "grille", "tavern", "pub", "bistro", "american", "kitchen", "eatery", "bar"]]
+  ];
+  L.cuisineGuess = function (place) {
+    var tip = L.tipsFor(place); if (tip.cuisineKnown) return { key: tip.key, how: "tagged" };
+    var n = " " + L.norm(place.name) + " ";
+    for (var i = 0; i < L.NAME_CUISINES.length; i++) {
+      var kws = L.NAME_CUISINES[i][1];
+      for (var j = 0; j < kws.length; j++) { var k = L.norm(kws[j].replace("\\", "")); if (k && n.indexOf(" " + k) >= 0) return { key: L.NAME_CUISINES[i][0], how: "name" }; }
+    }
+    if (place.kind === "cafe") return { key: "coffee_shop", how: "type" };
+    return { key: "default", how: "generic" };
+  };
+  L.cuisineKey = function (place) { return L.cuisineGuess(place).key; };
   L.placeOptions = function (place, menus, t, tolKey) {
     var ch = L.matchChain(place, menus.CHAINS), key = ch ? null : L.cuisineKey(place);
     var ev = L.evaluate(ch ? L.chainOptions(ch) : L.cuisineOptions(menus.CUISINE_MEALS[key]), t, tolKey);
@@ -260,12 +291,12 @@
   /* "Best matches near you": one best meal per place (nearest location of each chain + nearby local places
      with a known cuisine). Options that meet the target rank first; then fit, distance, verified data. */
   L.bestMatches = function (places, menus, t, opts) {
-    opts = opts || {}; var limit = opts.limit || 10, localMax = opts.localMax || 40;
+    opts = opts || {}; var limit = opts.limit || 10, localMax = opts.localMax || 400;
     var chainsSeen = {}, localCount = 0, cands = [];
     places.forEach(function (p) {
       var ch = L.matchChain(p, menus.CHAINS);
       if (ch) { if (chainsSeen[ch.id]) return; chainsSeen[ch.id] = 1; }
-      else { if (L.cuisineKey(p) === "default" || localCount >= localMax) return; localCount++; }
+      else { if (localCount >= localMax) return; localCount++; }
       var ev = L.placeOptions(p, menus, t, opts.tol), b = ev.all[0]; if (!b) return;
       cands.push({ place: p, chain: ch, est: ev.est, local: ev.local, meal: b.meal, pct: b.pct, fits: b.fits, nFits: ev.fits.length,
         rank: b.score + (b.fits ? 0 : 0.5) + p.dist / 1609.344 * 0.006 + (ev.local ? 0.04 : ev.est ? 0.01 : 0) });
@@ -309,14 +340,14 @@
   L.nominatimQueries = function (lat, lon, radius, kind) {
     var dLat = radius / 111320, dLon = radius / (111320 * Math.cos(lat * Math.PI / 180));
     var vb = [lon - dLon, lat + dLat, lon + dLon, lat - dLat].map(function (x) { return x.toFixed(5); }).join(",");
-    var terms = kind === "grocery" ? ["supermarket", "grocery store"] : ["restaurant", "fast food"];
+    var terms = kind === "grocery" ? ["supermarket", "grocery store"] : ["restaurant", "fast food", "cafe"];
     return terms.map(function (t) { return "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&extratags=1&q=" + encodeURIComponent(t) + "&viewbox=" + vb; });
   };
   L.parseNominatim = function (arrays, lat, lon, radius, kind) {
     var els = [];
     arrays.forEach(function (arr) {
       (arr || []).forEach(function (x) {
-        var okType = kind === "grocery" ? (x.category === "shop" && /^(supermarket|greengrocer)$/.test(x.type)) : (x.category === "amenity" && /^(restaurant|fast_food)$/.test(x.type));
+        var okType = kind === "grocery" ? (x.category === "shop" && /^(supermarket|greengrocer)$/.test(x.type)) : (x.category === "amenity" && /^(restaurant|fast_food|cafe|food_court)$/.test(x.type));
         if (!okType || !x.name) return;
         var ex = x.extratags || {};
         els.push({ type: x.osm_type, id: x.osm_id, lat: parseFloat(x.lat), lon: parseFloat(x.lon), tags: { name: x.name, amenity: x.category === "amenity" ? x.type : undefined, shop: x.category === "shop" ? x.type : undefined,
